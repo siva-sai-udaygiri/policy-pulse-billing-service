@@ -1,0 +1,47 @@
+server:
+  port: 8081
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/policypulse_billing
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD}
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+  flyway:
+    enabled: true
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+billing:
+  gateway:
+    provider: stripe
+
+    retry:
+      max-retries: 2
+      delay: 1s
+
+    sandbox:
+      outcome: SUCCESS
+
+    stripe:
+      secret-key: ${STRIPE_SECRET_KEY:}
+      webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+      connect-timeout: 3s
+      read-timeout: 10s
+
+  kafka:
+    payment-topic: payment-events
+    outbox-publish-interval: 5s
+    outbox-max-retries: 5
+
+  reconciliation:
+    pending-threshold: 10m
+    interval: 5m
+    lock-ttl: 4m
