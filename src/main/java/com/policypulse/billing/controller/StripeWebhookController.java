@@ -33,6 +33,9 @@ public class StripeWebhookController {
             @RequestBody String payload,
             @RequestHeader("Stripe-Signature") String signature) {
 
+        if (webhookSecret == null || webhookSecret.isBlank()) {
+            return ResponseEntity.status(503).build();
+        }
         try {
             Event event = Webhook.constructEvent(
                     payload,

@@ -45,6 +45,7 @@ public class PaymentReconciliationLockService {
         String lockToken = UUID.randomUUID().toString();
 
         Boolean acquired =
+
                 redisTemplate.opsForValue()
                         .setIfAbsent(
                                 LOCK_KEY,

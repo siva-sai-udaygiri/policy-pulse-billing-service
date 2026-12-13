@@ -10,6 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -17,6 +19,8 @@ import java.util.concurrent.TimeUnit;
 
 @Service
 public class OutboxPublisherService {
+
+    private static final Logger log = LoggerFactory.getLogger(OutboxPublisherService.class);
 
     private final OutboxEventRepository outboxEventRepository;
     private final KafkaTemplate<String, String> kafkaTemplate;
@@ -47,6 +51,7 @@ public class OutboxPublisherService {
                         .findPendingEventsForPublishing();
 
         for (OutboxEvent event : events) {
+          try {
             JsonNode payload =
                     objectMapper.readTree(event.getPayload());
 
@@ -64,7 +69,6 @@ public class OutboxPublisherService {
             String message =
                     objectMapper.writeValueAsString(envelope);
 
-            try {
                 kafkaTemplate.send(
                                 paymentTopic,
                                 event.getAggregateId().toString(),
@@ -78,16 +82,27 @@ public class OutboxPublisherService {
 
             } catch (Exception exception) {
 
+                if (exception instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Outbox publishing interrupted", exception);
+                }
+
                 int nextRetryCount =
                         event.getRetryCount() + 1;
 
                 event.setRetryCount(nextRetryCount);
-                event.setLastError(exception.getMessage());
+                event.setLastError("Kafka publication failed: " + exception.getClass().getSimpleName());
+                event.setNextAttemptAt(OffsetDateTime.now().plusSeconds(
+                        Math.min(300, 5L * (1L << Math.min(nextRetryCount - 1, 6)))));
 
                 if (nextRetryCount >= maxRetries) {
                     event.setStatus(OutboxEventStatus.FAILED);
-                } }
+                }
+                log.warn("Outbox publish failed eventId={} retry={} status={}",
+                        event.getEventId(), nextRetryCount, event.getStatus());
+            }
 
+            event.setUpdatedAt(OffsetDateTime.now());
             outboxEventRepository.save(event);
         }
     }

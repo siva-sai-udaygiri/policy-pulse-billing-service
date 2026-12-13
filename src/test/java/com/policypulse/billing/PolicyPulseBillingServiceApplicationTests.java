@@ -9,7 +9,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @Testcontainers
 @SpringBootTest(properties = {
-        "billing.gateway.stripe.secret-key=sk_test_dummy"
+        "billing.gateway.provider=sandbox",
+        "billing.kafka.outbox-enabled=false",
+        "billing.reconciliation.enabled=false"
 })
 class PolicyPulseBillingServiceApplicationTests {
 

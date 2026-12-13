@@ -13,6 +13,7 @@ public interface OutboxEventRepository
             SELECT *
             FROM outbox_event
             WHERE status = 'PENDING'
+              AND next_attempt_at <= CURRENT_TIMESTAMP
             ORDER BY created_at ASC
             LIMIT 100
             FOR UPDATE SKIP LOCKED

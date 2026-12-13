@@ -127,4 +127,19 @@ class PremiumPaymentOutboxIntegrationTest {
                         .contains("\"status\": \"PENDING\"")
         );
     }
+
+    @Test
+    void gatewayFailureCreatesOneEventAndNeverDowngradesPaidPayment() {
+        var payment = premiumPaymentService.createPayment("failure-notification-test",
+                new CreatePremiumPaymentRequest(1001L, new BigDecimal("500.00"), LocalDate.now().plusDays(5)));
+        premiumPaymentService.handleGatewayFailure(payment.id(), "Declined");
+        premiumPaymentService.handleGatewayFailure(payment.id(), "Duplicate decline");
+        assertEquals(1, outboxEventRepository.findAll().stream()
+                .filter(event -> event.getEventType().equals("payment.failed")).count());
+        premiumPaymentService.handleGatewaySuccess(payment.id(), "intent-success");
+        premiumPaymentService.handleGatewayFailure(payment.id(), "Delayed decline");
+        assertEquals("PAID", premiumPaymentService.getPaymentById(payment.id()).status());
+        assertEquals(1, outboxEventRepository.findAll().stream()
+                .filter(event -> event.getEventType().equals("payment.paid")).count());
+    }
 }

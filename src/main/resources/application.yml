@@ -3,7 +3,7 @@ server:
 
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/policypulse_billing
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/policypulse_billing}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD}
 
@@ -16,12 +16,28 @@ spring:
 
   data:
     redis:
-      host: localhost
-      port: 6379
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    properties:
+      "[security.protocol]": ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
+      "[sasl.mechanism]": ${KAFKA_SASL_MECHANISM:}
+      "[sasl.jaas.config]": ${KAFKA_SASL_JAAS_CONFIG:}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+        max.block.ms: 10000
 
 billing:
   gateway:
-    provider: stripe
+    provider: ${BILLING_GATEWAY_PROVIDER:sandbox}
 
     retry:
       max-retries: 2
@@ -37,7 +53,7 @@ billing:
       read-timeout: 10s
 
   kafka:
-    payment-topic: payment-events
+    payment-topic: ${BILLING_PAYMENT_TOPIC:payment-events}
     outbox-publish-interval: 5s
     outbox-max-retries: 5
 
@@ -45,3 +61,25 @@ billing:
     pending-threshold: 10m
     interval: 5m
     lock-ttl: 4m
+
+management:
+  server:
+    port: ${MANAGEMENT_SERVER_PORT:${server.port}}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+
+# JWT issuer remains the browser-visible identity URL; JWKS may use an internal network URL.
+security:
+  jwt:
+    issuer: ${OIDC_ISSUER:http://localhost:8180/realms/policy-pulse}
+    jwk-set-uri: ${OIDC_JWK_SET_URI:http://localhost:8180/realms/policy-pulse/protocol/openid-connect/certs}
+    audience: billing-service
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}

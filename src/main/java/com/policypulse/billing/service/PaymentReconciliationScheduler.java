@@ -6,6 +6,8 @@ import org.springframework.stereotype.Component;
 import java.util.Optional;
 
 @Component
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
+        name = "billing.reconciliation.enabled", havingValue = "true", matchIfMissing = true)
 public class PaymentReconciliationScheduler {
 
     private final PaymentReconciliationService paymentReconciliationService;

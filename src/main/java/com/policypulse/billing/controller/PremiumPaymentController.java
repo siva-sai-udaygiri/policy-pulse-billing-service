@@ -1,5 +1,7 @@
 package com.policypulse.billing.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 import com.policypulse.billing.dto.CreatePremiumPaymentRequest;
 import com.policypulse.billing.dto.PremiumPaymentResponse;
 import com.policypulse.billing.dto.ProcessPaymentRequest;
@@ -14,6 +16,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/payments")
+@PreAuthorize("denyAll()")
 public class PremiumPaymentController {
 
     private final PremiumPaymentService premiumPaymentService;
@@ -25,6 +28,7 @@ public class PremiumPaymentController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN','BILLING_MANAGER')")
     public ResponseEntity<PremiumPaymentResponse> createPayment(
             @RequestHeader("Idempotency-Key") String idempotencyKey,
             @Valid @RequestBody CreatePremiumPaymentRequest request) {
@@ -35,6 +39,7 @@ public class PremiumPaymentController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','POLICY_MANAGER','BILLING_MANAGER','SUPPORT','READ_ONLY') or hasRole('SERVICE_AI_READ')")
     public ResponseEntity<PremiumPaymentResponse> getPaymentById(
             @PathVariable Long id
     ) {
@@ -45,6 +50,7 @@ public class PremiumPaymentController {
         return ResponseEntity.ok(response);
     }
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN','POLICY_MANAGER','BILLING_MANAGER','SUPPORT','READ_ONLY')")
     public ResponseEntity<List<PremiumPaymentResponse>> getPaymentsByPolicyId(
             @RequestParam Long policyId
     ) {
@@ -53,6 +59,7 @@ public class PremiumPaymentController {
         );
     }
     @PatchMapping("/{id}/status")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<PremiumPaymentResponse> updatePaymentStatus(
             @PathVariable Long id,
             @Valid @RequestBody UpdatePaymentStatusRequest request
@@ -63,6 +70,7 @@ public class PremiumPaymentController {
         );
     }
     @PostMapping("/{id}/retry")
+    @PreAuthorize("hasAnyRole('ADMIN','BILLING_MANAGER')")
     public ResponseEntity<PremiumPaymentResponse> retryPayment(
             @PathVariable Long id) {
 
@@ -71,6 +79,7 @@ public class PremiumPaymentController {
         );
     }
     @PostMapping("/{id}/process")
+    @PreAuthorize("hasAnyRole('ADMIN','BILLING_MANAGER')")
     public ResponseEntity<PremiumPaymentResponse> processPayment(
             @PathVariable Long id,
             @Valid @RequestBody ProcessPaymentRequest request) {

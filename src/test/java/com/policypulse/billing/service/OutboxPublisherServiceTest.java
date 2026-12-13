@@ -173,6 +173,26 @@ class OutboxPublisherServiceTest {
 
         return event;
     }
+
+    @Test
+    void malformedPayloadConsumesRetryBudgetWithoutBlockingFollowingEvents() {
+        OutboxEvent poison = createPendingEvent();
+        poison.setPayload("{broken-json");
+        poison.setRetryCount(MAX_RETRIES - 1);
+        OutboxEvent healthy = createPendingEvent();
+        when(outboxEventRepository.findPendingEventsForPublishing()).thenReturn(List.of(poison, healthy));
+        var realMapper = new ObjectMapper();
+        when(kafkaTemplate.send(eq("payment-events"), eq("50"), anyString()))
+                .thenReturn(CompletableFuture.completedFuture(null));
+
+        new OutboxPublisherService(outboxEventRepository, kafkaTemplate, realMapper,
+                "payment-events", MAX_RETRIES).publishPendingEvents();
+
+        assertEquals(OutboxEventStatus.FAILED, poison.getStatus());
+        assertEquals(MAX_RETRIES, poison.getRetryCount());
+        assertEquals(OutboxEventStatus.PUBLISHED, healthy.getStatus());
+        verify(kafkaTemplate, times(1)).send(eq("payment-events"), eq("50"), anyString());
+    }
     @Test
     void shouldMarkEventFailedWhenMaxRetriesReached()
             throws Exception {

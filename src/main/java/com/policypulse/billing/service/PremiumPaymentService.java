@@ -300,6 +300,8 @@ public class PremiumPaymentService {
         payment.setFailureReason(failureReason);
 
         premiumPaymentRepository.save(payment);
+
+        createPaymentOutboxEvent(payment, "payment.failed");
     }
 
     private void createPaymentOutboxEvent(
